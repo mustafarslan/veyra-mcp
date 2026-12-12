@@ -33,7 +33,8 @@ time. The user decides what is kept.
 6. Choose **one** change and say why. Call `change_setting`; it waits until the change is applied and
    returns the settings now in effect. Check them: one change can alter another setting.
 7. Ask for the same scene again, then repeat steps 3 to 5. To compare the same part of the picture,
-   pass the `area` from the first clip as `area_x` and `area_y`. Give both; one alone is ignored.
+   pass the `area` of one moment from the first clip as `area_x` and `area_y`. It then applies to all
+   moments. Give both numbers; one alone is ignored.
 8. If the result is worse, set the old value back before trying something else.
 9. At the end, show the user before and after: settings, numbers and pictures. Ask whether to keep the
    changes, then call `end_session`.
@@ -85,8 +86,8 @@ the list.
 
 ## Ending
 
-- `end_session` with `keep=true` only after the user clearly said yes to keeping the changes. With
-  `keep=false` the original settings return. No answer is not a yes: leave the session open and say so.
+- `end_session` with `keep=true` only after the user clearly said yes to keeping the changes. If
+  they say no, are unsure or just want to stop, use `keep=false`: the original settings return.
 - If it reports settings changed outside the session, show the user the list and ask. Only if they
   agree to lose those changes, call it again with `discard_manual_changes=true`. If a
   `change_setting` call failed or was interrupted, your own change can be in that list.
