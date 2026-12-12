@@ -12,7 +12,7 @@ SETTINGS = {
     "sr": {"enabled": False, "quality": 4, "levels": [{"value": 4, "available": True, "reason": ""}]},
     "nr": {"enabled": True, "layers": [{"index": 1, "enabled": True, "intensity": 0.5, "tone": 1.0,
                                         "structure": 1.0, "skin": -1.0}]},
-    "vfgAutoRegulate": False, "nodeMode": 0, "recording": {"fpsLimit": 0, "overlays": True},
+    "vfgAutoRegulate": False, "fgSmooth": False, "nodeMode": False, "recording": {"fpsLimit": 0, "overlays": True},
 }
 
 
@@ -161,3 +161,14 @@ def test_ending_reports_a_backup_left_behind_when_control_is_off(session, store,
     veyra.posts["/control/preset/delete"] = (403, {"ok": False, "error": "control token required"})
     assert name in session.end(keep=True)
     assert session.unfinished() is None and name in store.presets
+
+
+def test_smooth_fg_that_a_revert_cannot_restore_is_reported(session, store, veyra):
+    """Veyra turns smooth FG off when the content rate changes, and presets do not store it."""
+    store.live["fgSmooth"] = True
+    session.begin()
+    store.presets[session.unfinished()["backup"]]["fgSmooth"] = False
+    session.change("fg.multiplier", 3)
+    store.live["fgSmooth"] = False
+    assert "smooth" in session.end(keep=False).lower()
+    assert session.unfinished() is None

@@ -95,8 +95,8 @@ class Session:
         settings = self._client.get("settings")
         name = f"api-backup {datetime.now():%Y-%m-%d %H%M%S}"
         self._client.post("preset/save", {"name": name})
-        self._save({"backup": name, "node_mode": settings["nodeMode"], "start": values(settings),
-                    "expected": values(settings), "changes": []})
+        self._save({"backup": name, "node_mode": settings["nodeMode"], "smooth": settings["fgSmooth"],
+                    "start": values(settings), "expected": values(settings), "changes": []})
         return name
 
     def change(self, name, value, layer=None):
@@ -133,15 +133,19 @@ class Session:
 
     def end(self, keep, discard_manual_changes=False):
         content = self._open()
+        note = ""
         if not keep:
-            self._revert(content, discard_manual_changes)
+            settings = self._revert(content, discard_manual_changes)
+            if content["smooth"] and not settings["fgSmooth"]:
+                # Veyra turns it off when the content rate changes, and presets do not store it.
+                note = " Smooth frame generation was on before and is now off; turn it on again in Veyra."
         self._file.unlink()
         try:
             self._client.post("preset/delete", {"name": content["backup"]})
         except (VeyraError, ControlOff, UnsupportedVeyra):
             return (f"{'The changes were kept' if keep else 'The original settings are back'}, but the backup "
-                    f"preset '{content['backup']}' could not be removed; you can delete it in Veyra.")
-        return "The changes were kept." if keep else "The original settings are back."
+                    f"preset '{content['backup']}' could not be removed; you can delete it in Veyra.{note}")
+        return "The changes were kept." if keep else f"The original settings are back.{note}"
 
     def _revert(self, content, discard_manual_changes):
         manual = differences(content["expected"], values(self._client.get("settings")))
@@ -153,9 +157,11 @@ class Session:
             self._client.post("preset", {"name": content["backup"]})
         except VeyraError as error:
             raise RevertFailed(f"Veyra refused to restore the settings: {error}. {kept}") from None
-        left = differences(content["start"], values(self._settled()))
+        settings = self._settled()
+        left = differences(content["start"], values(settings))
         if left:
             raise RevertFailed(f"Some settings did not return: {_describe(left)}. {kept}")
+        return settings
 
     def _settled(self):
         time.sleep(self._settle)
