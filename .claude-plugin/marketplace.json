@@ -1,0 +1,12 @@
+{
+  "name": "veyra-mcp",
+  "description": "Measure and tune Veyra's picture settings with Claude",
+  "owner": { "name": "mustafarslan" },
+  "plugins": [
+    {
+      "name": "veyra-mcp",
+      "source": "./",
+      "description": "MCP server and skill that measure and tune Veyra's picture settings"
+    }
+  ]
+}

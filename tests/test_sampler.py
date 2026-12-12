@@ -6,7 +6,7 @@ from veyra_mcp.client import VeyraClient
 from veyra_mcp.sampler import RecordingActive, measure
 
 # A 30 fps game at 2X on the 60 Hz signal of a capture card.
-STEADY = {"running": True, "applying": False, "sourceKind": "capture", "contentFps": 30, "effectiveMultiplier": 2,
+STEADY = {"running": True, "applying": False, "sourceKind": "capture", "sourceFps": 60, "contentFps": 30, "effectiveMultiplier": 2,
           "low1": 59.0, "scanoutLow1Fps": 58.0, "gpu": 60.0, "stepDown": False, "xessPresented": 0}
 RATES = {"realPresented": 30, "generatedPresented": 30, "expired": 0, "skipped": 0, "reduced": 0,
          "sourceAccepted": 60, "mailboxOverwritten": 0}
@@ -62,8 +62,14 @@ def test_low1_falls_back_to_the_submit_rate_and_says_so(veyra):
     assert (result["low1_fps"], result["low1_source"]) == (59.0, "submitted")
 
 
+def test_the_source_rate_is_the_target_when_no_content_rate_is_detected(veyra):
+    """As with a 30 fps capture and duplicate frame removal off."""
+    result = run(play(veyra, contentFps=0, sourceFps=30.00003))
+    assert result["target_fps"] == 60 and result["stable"] is True
+
+
 def test_unknown_values_stay_unknown(veyra):
-    result = run(play(veyra, scanoutLow1Fps=None, low1=None, gpu=None, contentFps=0))
+    result = run(play(veyra, scanoutLow1Fps=None, low1=None, gpu=None, contentFps=0, sourceFps=None))
     assert result["low1_fps"] is result["gpu_percent"] is result["target_fps"] is result["stable"] is None
 
 

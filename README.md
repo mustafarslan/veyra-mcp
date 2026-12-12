@@ -14,32 +14,31 @@ This is an independent project, not affiliated with Veyra. It contains no Veyra 
 
 You need Windows, [uv](https://docs.astral.sh/uv/), Claude Code and a Veyra build with the routes above.
 
-1. Clone this repository and run `uv sync` in its folder.
-2. In Veyra, turn on **Settings > Recording & Camera > Allow local tools to control Veyra**. Veyra then
+1. In Veyra, turn on **Settings > Recording & Camera > Allow local tools to control Veyra**. Veyra then
    writes `control.json` to its data folder.
-3. Set `VEYRA_DATA_DIR` to the folder that holds `control.json`. In PowerShell:
+2. Set `VEYRA_DATA_DIR` to the folder that holds `control.json`. In PowerShell:
 
    ```powershell
    [Environment]::SetEnvironmentVariable("VEYRA_DATA_DIR", "C:\path\to\Veyra\data", "User")
    ```
 
    Open a new terminal afterwards, so that the variable is seen.
-4. Install the skill. Claude Code does not load it from `skills/` by itself, so copy it to your
-   personal skills folder:
+3. Install the plugin, which holds the MCP server and the skill. In Claude Code:
 
-   ```powershell
-   New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-   Copy-Item -Recurse -Force skills\veyra-tune "$HOME\.claude\skills\"
+   ```
+   /plugin install veyra-mcp --marketplace mustafarslan/veyra-mcp
    ```
 
-5. Start `claude` in the repository folder and approve the `veyra` server from `.mcp.json`. `/mcp`
-   shows whether it is connected.
+4. Restart Claude Code. `/mcp` shows whether the `veyra` server is connected.
+
+To work on the code instead, start `claude` in the repository folder and approve the `veyra` server
+from `.mcp.json`.
 
 `control.json` holds an access token: do not share or commit it.
 
 ## Use
 
-Play a scene you can repeat, then ask Claude to tune Veyra, or type `/veyra-tune`. Claude:
+Play a scene you can repeat, then ask Claude to tune Veyra, or type `/veyra-mcp:veyra-tune`. Claude:
 
 1. Backs up the current settings as a preset.
 2. Measures frame rate, 1% low, late frames and GPU load.
@@ -52,4 +51,4 @@ If a session is interrupted, ask Claude to finish it: the backup is still there.
 Session files and extracted frames are stored in `%LOCALAPPDATA%\veyra-mcp`. Clips are saved where
 Veyra saves its recordings.
 
-Design: [docs/superpowers/specs](docs/superpowers/specs). Plan: [docs/superpowers/plans](docs/superpowers/plans).
+Live test: [docs/live-test.md](docs/live-test.md). Design: [docs/superpowers/specs](docs/superpowers/specs). Plan: [docs/superpowers/plans](docs/superpowers/plans).

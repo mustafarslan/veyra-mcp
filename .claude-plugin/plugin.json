@@ -1,0 +1,30 @@
+{
+  "name": "veyra-mcp",
+  "version": "0.1.0",
+  "description": "Measure and tune Veyra's picture settings with Claude",
+  "author": {
+    "name": "mustafarslan"
+  },
+  "repository": "https://github.com/mustafarslan/veyra-mcp",
+  "license": "MIT",
+  "keywords": [
+    "veyra",
+    "mcp",
+    "video",
+    "capture"
+  ],
+  "mcpServers": {
+    "veyra": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "veyra-mcp"
+      ],
+      "env": {
+        "VEYRA_DATA_DIR": "${VEYRA_DATA_DIR}"
+      }
+    }
+  }
+}

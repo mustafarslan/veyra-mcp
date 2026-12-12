@@ -63,7 +63,9 @@ def _summary(samples, totals, elapsed, longest_stall):
         low1, low1_source = last["low1"], "submitted"
     else:
         low1 = low1_source = None
-    target = last["contentFps"] * last["effectiveMultiplier"] if last["contentFps"] else None
+    # With duplicate frame removal off Veyra detects no content rate and works at the source rate.
+    rate = last["contentFps"] or last["sourceFps"]
+    target = round(rate * last["effectiveMultiplier"], 2) if rate else None
     expired = _percent(totals["expired"], totals["generatedPresented"] + totals["expired"])
     step_down = _percent(sum(bool(s["stepDown"]) for s in samples), len(samples))
     gpu = [s["gpu"] for s in samples if s["gpu"] is not None]
