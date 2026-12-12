@@ -6,7 +6,13 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
-dependencies = ["mcp", "httpx", "av", "pillow"]
+dependencies = [
+    "mcp",
+    "httpx",
+    "av",
+    "pillow",
+    "numpy>=2.5.5",
+]
 
 [project.scripts]
 veyra-mcp = "veyra_mcp.server:main"

@@ -39,7 +39,8 @@ class FakeVeyra:
                     reply = fake.gets[self.path]
                     return self._reply(200, {"ok": True, **(reply() if callable(reply) else reply)})
                 if method == "POST" and self.path in fake.posts:
-                    return self._reply(*fake.posts[self.path])
+                    reply = fake.posts[self.path]
+                    return self._reply(*(reply(json.loads(raw or b"{}")) if callable(reply) else reply))
                 return self._reply(404, {"ok": False, "error": "not found"})
 
             def do_GET(self):
