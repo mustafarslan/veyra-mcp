@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from veyra_mcp.client import VeyraClient
+from veyra_mcp.client import VeyraClient, VeyraError
 from veyra_mcp.session import NoSession, RevertFailed, Session, SessionOpen, SettingsChangedByHand
 
 SETTINGS = {
@@ -142,3 +142,22 @@ def test_no_session_is_recorded_when_the_backup_fails(session, veyra):
     with pytest.raises(Exception):
         session.begin()
     assert session.unfinished() is None
+
+
+def test_own_change_that_settles_late_is_not_called_manual(session, store, veyra, monkeypatch):
+    monkeypatch.setattr("veyra_mcp.session.APPLY_TIMEOUT", 0)
+    session.begin()
+    veyra.gets["/control/metrics"] = {"applying": True}
+    with pytest.raises(VeyraError, match="still applying"):
+        session.change("fg.multiplier", 3)
+    veyra.gets["/control/metrics"] = {"applying": False}
+    session.end(keep=False)
+    assert store.live == SETTINGS
+
+
+def test_ending_reports_a_backup_left_behind_when_control_is_off(session, store, veyra):
+    name = session.begin()
+    session.change("fg.multiplier", 3)
+    veyra.posts["/control/preset/delete"] = (403, {"ok": False, "error": "control token required"})
+    assert name in session.end(keep=True)
+    assert session.unfinished() is None and name in store.presets

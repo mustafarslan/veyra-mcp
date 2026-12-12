@@ -1,6 +1,6 @@
 ---
 name: veyra-tune
-description: Measure and tune Veyra's picture settings (frame generation, super resolution, noise reduction) while the user plays a console game through a capture card. Use when the user asks to tune, optimise, compare or check Veyra's smoothness or picture quality, or to undo an unfinished tuning session. Needs the veyra MCP server.
+description: Measure and tune Veyra's picture settings (frame generation, super resolution, neural rendering) while the user plays a console game through a capture card. Use when the user asks to tune, optimise, compare or check Veyra's smoothness or picture quality, or to undo an unfinished tuning session. Needs the veyra MCP server.
 ---
 
 # Tune Veyra
@@ -32,9 +32,9 @@ time. The user decides what is kept.
    Look for warped edges, ghosting, broken HUD text, smeared texture and noise.
 6. Choose **one** change and say why. Call `change_setting`; it waits until the change is applied and
    returns the settings now in effect. Check them: one change can alter another setting.
-7. Ask for the same scene again, then repeat steps 3 to 5. To compare the same part of the picture,
-   pass the `area` of one moment from the first clip as `area_x` and `area_y`. It then applies to all
-   moments. Give both numbers; one alone is ignored.
+7. Ask for the same scene again, then repeat steps 3 to 5.
+   To judge motion, leave `area_x` and `area_y` unset: each moment then crops where the picture moves
+   most. Pass both only for something that stays in place, such as the HUD or the minimap.
 8. If the result is worse, set the old value back before trying something else.
 9. At the end, show the user before and after: settings, numbers and pictures. Ask whether to keep the
    changes, then call `end_session`.
@@ -48,8 +48,16 @@ time. The user decides what is kept.
 - Stop after 6 changes, or after 2 in a row without improvement. Setting an old value back does not
   count as a change.
 - If the scenes differ too much, say they are not comparable and measure again. Do not guess.
-- Pass on every `warnings` entry, and the `warning` of `extract_frames`. A recording frame limit can hide generated frames, and an HDR
-  clip's colour and brightness are not comparable.
+- Pass on every `warnings` entry, and the `warning` of `extract_frames`. Some of them limit what you
+  may conclude:
+  - Automatic VFG adjustment is on: Veyra can lower the quality during a measurement. Ask the user to
+    turn it off and measure again before comparing settings.
+  - A recording frame limit below `target_fps`: generated frames are missing from the clip, so do not
+    judge frame generation from it.
+  - An HDR clip: do not judge colour or brightness, and do not tune `nr.tone` from it.
+- Order to try, unless the baseline points elsewhere: `content_rate`, `fg.multiplier`, `fg.quality`,
+  and once that is stable `sr.*` and then `nr.*`. The content rate comes first because `target_fps`
+  is calculated from it.
 
 ## Settings
 

@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .client import VeyraError
+from .client import ControlOff, UnsupportedVeyra, VeyraError
 
 SETTLE_SECONDS = 3.5      # Veyra's own Auto Configure waits this long after a change
 APPLY_TIMEOUT = 30
@@ -120,7 +120,13 @@ class Session:
                 content["changes"].pop()
                 self._save(content)
             raise
-        settings = self._settled()
+        try:
+            settings = self._settled()
+        except VeyraError:
+            # Veyra took the change but is slow to apply it: it is ours, not a manual one.
+            content["expected"] = values(self._client.get("settings"))
+            self._save(content)
+            raise
         content["expected"] = values(settings)
         self._save(content)
         return settings
@@ -132,8 +138,9 @@ class Session:
         self._file.unlink()
         try:
             self._client.post("preset/delete", {"name": content["backup"]})
-        except VeyraError:
-            return f"The backup preset '{content['backup']}' could not be removed; you can delete it in Veyra."
+        except (VeyraError, ControlOff, UnsupportedVeyra):
+            return (f"{'The changes were kept' if keep else 'The original settings are back'}, but the backup "
+                    f"preset '{content['backup']}' could not be removed; you can delete it in Veyra.")
         return "The changes were kept." if keep else "The original settings are back."
 
     def _revert(self, content, discard_manual_changes):
