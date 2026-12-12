@@ -904,7 +904,7 @@ dev = [
 requires-dist = [
     { name = "av" },
     { name = "httpx" },
-    { name = "mcp" },
+    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pillow" },
 ]
