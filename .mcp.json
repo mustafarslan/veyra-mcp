@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "veyra": {
+      "command": "uv",
+      "args": ["run", "veyra-mcp"],
+      "env": {
+        "VEYRA_DATA_DIR": "${VEYRA_DATA_DIR}"
+      }
+    }
+  }
+}
