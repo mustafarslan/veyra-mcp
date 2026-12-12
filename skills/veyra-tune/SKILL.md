@@ -75,6 +75,20 @@ downloaded; ask the user to install it in Veyra.
 The last two rows also need `layer`: the `index` of an NR layer in the settings, not its position in
 the list.
 
+`list_options` gives the other settings `change_setting` can change, by group: sharpness, sr, nr, fg,
+color, hdr, audio, display, capture. Ask for one group at a time.
+
+- Make these changes yourself. Do not give the user steps in Veyra's interface for anything listed.
+- For a blurry 4K console picture, look in this order: `antiAliasEnabled` (it blurs; turn it off),
+  `smartSr` with `sr.quality` 4 (it needs a standard level, 1 to 4), or 1:1 AI deblur
+  (`sr.quality` 12 to 15) instead of it, then `nrHoldStrength`, then a little `color.texture`.
+- `status` says what Smart SR detected. Read it some seconds after turning it on.
+- An option marked `reconnect` does nothing until `reconnect_capture`. That stops picture and sound
+  for a few seconds, so tell the user first.
+- Do not change `volume`, `muted` or `audioOutput` unless the user asked about sound.
+- A green picture with bands, or one that is shifted and wraps around, means the capture data lost
+  its alignment. Measure nothing; offer `reconnect_capture`.
+
 ## Reading a measurement
 
 - **Check `valid` first.** If it is false, the numbers say nothing about the settings. Tell the user

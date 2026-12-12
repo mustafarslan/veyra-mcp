@@ -70,6 +70,17 @@ class Session:
         self._client, self._settle = client, settle
         self._file = Path(work_dir) / "session.json"
 
+    def options(self):
+        """Veyra's options by name, or {} for a Veyra that does not have them."""
+        try:
+            return {option["name"]: option for option in self._client.get("options")["items"]}
+        except UnsupportedVeyra:
+            return {}
+
+    def _snapshot(self, settings, with_options=True):
+        options = self.options() if with_options else {}
+        return {**values(settings), **{name: option["value"] for name, option in options.items()}}
+
     def unfinished(self):
         try:
             return json.loads(self._file.read_text(encoding="utf-8"))
@@ -95,15 +106,20 @@ class Session:
         settings = self._client.get("settings")
         name = f"api-backup {datetime.now():%Y-%m-%d %H%M%S}"
         self._client.post("preset/save", {"name": name})
+        start = self._snapshot(settings)
         self._save({"backup": name, "node_mode": settings["nodeMode"], "smooth": settings["fgSmooth"],
-                    "start": values(settings), "expected": values(settings), "changes": []})
+                    "options": True, "start": start, "expected": start, "changes": []})
         return name
 
     def change(self, name, value, layer=None):
         content = self._open()
-        if name not in SETTING_NAMES:
-            raise ValueError(f"Unknown setting '{name}'. Use one of: {', '.join(SETTING_NAMES)}.")
-        if name in ROUTES:
+        option = name not in SETTING_NAMES
+        if option and name not in self.options():
+            raise ValueError(f"Unknown setting '{name}'. Use one of: {', '.join(SETTING_NAMES)}, "
+                             "or a name from list_options.")
+        if option:
+            route, body = "option", {"name": name, "value": value}
+        elif name in ROUTES:
             route, field = ROUTES[name]
             body = {field: value}
         else:
@@ -124,12 +140,12 @@ class Session:
             settings = self._settled()
         except VeyraError:
             # Veyra took the change but is slow to apply it: it is ours, not a manual one.
-            content["expected"] = values(self._client.get("settings"))
+            content["expected"] = self._snapshot(self._client.get("settings"), content.get("options"))
             self._save(content)
             raise
-        content["expected"] = values(settings)
+        content["expected"] = self._snapshot(settings, content.get("options"))
         self._save(content)
-        return settings
+        return {**settings, "option": {name: content["expected"].get(name)}} if option else settings
 
     def end(self, keep, discard_manual_changes=False):
         content = self._open()
@@ -148,7 +164,8 @@ class Session:
         return "The changes were kept." if keep else f"The original settings are back.{note}"
 
     def _revert(self, content, discard_manual_changes):
-        manual = differences(content["expected"], values(self._client.get("settings")))
+        with_options = content.get("options")
+        manual = differences(content["expected"], self._snapshot(self._client.get("settings"), with_options))
         if manual and not discard_manual_changes:
             raise SettingsChangedByHand(f"Settings were changed outside this session: {_describe(manual)}. "
                                         "Reverting would undo these too.")
@@ -158,10 +175,34 @@ class Session:
         except VeyraError as error:
             raise RevertFailed(f"Veyra refused to restore the settings: {error}. {kept}") from None
         settings = self._settled()
-        left = differences(content["start"], values(settings))
+        if with_options and self._restore_options(content["start"]):
+            settings = self._settled()
+        left = differences(content["start"], self._snapshot(settings, with_options))
         if left:
             raise RevertFailed(f"Some settings did not return: {_describe(left)}. {kept}")
         return settings
+
+    def _restore_options(self, start):
+        """Presets do not hold audio, display and capture settings, so these go back one by one."""
+        moved, reconnect = False, False
+        for _ in range(2):  # putting one back can move another
+            options = self.options()
+            changed = differences({name: start.get(name) for name in options},
+                                  {name: option["value"] for name, option in options.items()})
+            for name in (n for n in options if n in changed):  # Veyra's order: resolution before frame rate before format
+                try:
+                    self._client.post("option", {"name": name, "value": start.get(name)})
+                except VeyraError:
+                    pass  # reported by the comparison that follows
+                moved, reconnect = True, reconnect or options[name]["reconnect"]
+            if not changed:
+                break
+        if reconnect:
+            try:
+                self._client.post("capture/reconnect")
+            except VeyraError:
+                pass  # no capture card is connected now; the values are stored
+        return moved
 
     def _settled(self):
         time.sleep(self._settle)

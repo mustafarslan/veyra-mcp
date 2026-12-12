@@ -46,6 +46,28 @@ def build_server(data_dir, work_dir, settle=SETTLE_SECONDS):
                 "unfinished_session": session.unfinished()}
 
     @tool()
+    def list_options(group: str = "") -> dict:
+        """The other settings change_setting can change, with their values, limits and choices.
+
+        Groups: sharpness, sr, nr, fg, color, hdr, audio, display, capture. Empty lists every group.
+        `status` is what Veyra's interface says about them, such as the resolution Smart SR detected.
+        """
+        reply = client.get("options")
+        groups = {item["group"] for item in reply["items"]}
+        if group and group not in groups:
+            raise ValueError(f"Unknown group '{group}'. Use one of: {', '.join(sorted(groups))}.")
+        return {"options": [i for i in reply["items"] if group in ("", i["group"])], "status": reply["status"]}
+
+    @tool()
+    def reconnect_capture() -> dict:
+        """Connect the capture card again so that options marked `reconnect` take effect.
+
+        Picture and sound stop for a few seconds: tell the user first.
+        """
+        client.post("capture/reconnect")
+        return {"result": "The capture card is connecting again."}
+
+    @tool()
     def begin_session() -> dict:
         """Back up all current settings as a preset. Needed before change_setting."""
         return {"backup_preset": session.begin()}
@@ -95,7 +117,7 @@ def build_server(data_dir, work_dir, settle=SETTLE_SECONDS):
 
         Names: fg.enabled, fg.multiplier, fg.backend, fg.quality, content_rate, sr.enabled, sr.quality,
         nr.enabled, and with `layer`: nr.intensity, nr.tone, nr.structure (0 to 1), nr.skin (-1, or 0 to 2).
-        Use only values that veyra_status lists as available.
+        Use only values that veyra_status lists as available. Every name from list_options works too.
         """
         return session.change(name, value, layer)
 

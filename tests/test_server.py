@@ -23,7 +23,7 @@ def call(veyra, tmp_path):
 def test_tools_offered(call):
     names = {tool.name for tool in asyncio.run(call.server.list_tools())}
     assert names == {"veyra_status", "begin_session", "measure", "record_clip", "extract_frames",
-                     "change_setting", "end_session"}
+                     "change_setting", "end_session", "list_options", "reconnect_capture"}
 
 
 def test_status_reports_settings_and_an_unfinished_session(call, veyra):

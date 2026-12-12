@@ -16,12 +16,21 @@ SETTINGS = {
 }
 
 
+OPTIONS = [
+    {"name": "antiAliasEnabled", "group": "sharpness", "type": "bool", "value": True, "reconnect": False},
+    {"name": "volume", "group": "audio", "type": "number", "value": 1, "min": 0, "max": 3, "reconnect": False},
+    {"name": "captureColorRange", "group": "capture", "type": "int", "value": 1, "min": 0, "max": 2, "reconnect": True},
+]
+
+
 class Store:
-    """Settings and presets behind the fake routes."""
+    """Settings, options and presets behind the fake routes. Presets do not hold the options."""
 
     def __init__(self, veyra):
         self.veyra, self.live, self.presets = veyra, copy.deepcopy(SETTINGS), {}
         veyra.gets["/control/settings"] = lambda: copy.deepcopy(self.live)
+        self.options = copy.deepcopy(OPTIONS)
+        veyra.gets["/control/options"] = lambda: {"items": copy.deepcopy(self.options), "status": {}}
         veyra.gets["/control/metrics"] = {"applying": False}
         ok = (202, {"ok": True, "result": "accepted"})
 
@@ -33,6 +42,8 @@ class Store:
         veyra.posts.update({
             "/control/fg/multiplier": route(lambda b: self.live["fg"].update(multiplier=b["value"])),
             "/control/nr/layer": route(lambda b: self.live["nr"]["layers"][0].update({b["key"]: b["value"]})),
+            "/control/option": route(lambda b: next(o for o in self.options if o["name"] == b["name"]).update(value=b["value"])),
+            "/control/capture/reconnect": ok,
             "/control/preset/save": route(lambda b: self.presets.update({b["name"]: copy.deepcopy(self.live)})),
             "/control/preset": route(lambda b: setattr(self, "live", copy.deepcopy(self.presets[b["name"]]))),
             "/control/preset/delete": route(lambda b: self.presets.pop(b["name"])),
@@ -172,3 +183,79 @@ def test_smooth_fg_that_a_revert_cannot_restore_is_reported(session, store, veyr
     store.live["fgSmooth"] = False
     assert "smooth" in session.end(keep=False).lower()
     assert session.unfinished() is None
+
+
+def test_an_option_is_changed_by_its_name(session, store):
+    session.begin()
+    assert session.change("antiAliasEnabled", False)["option"] == {"antiAliasEnabled": False}
+    assert store.options[0]["value"] is False
+
+
+def test_revert_puts_the_options_back_and_reconnects_the_capture_card(session, store, veyra):
+    session.begin()
+    session.change("volume", 0.5)
+    session.change("captureColorRange", 2)
+    session.end(keep=False)
+    assert store.options == OPTIONS and session.unfinished() is None
+    assert [r[1] for r in veyra.requests].count("/control/capture/reconnect") == 1
+
+
+def test_revert_without_a_capture_change_does_not_interrupt_the_picture(session, store, veyra):
+    session.begin()
+    session.change("volume", 0.5)
+    session.end(keep=False)
+    assert store.options == OPTIONS and "/control/capture/reconnect" not in [r[1] for r in veyra.requests]
+
+
+def test_an_option_that_does_not_return_is_reported(session, store, veyra):
+    name = session.begin()
+    session.change("volume", 0.5)
+    veyra.posts["/control/option"] = (409, {"ok": False, "error": "refused"})
+    with pytest.raises(RevertFailed, match="volume"):
+        session.end(keep=False)
+    assert name in store.presets
+
+
+def test_an_option_changed_by_hand_is_reported(session, store):
+    session.begin()
+    store.options[1]["value"] = 0.2
+    with pytest.raises(SettingsChangedByHand, match="volume"):
+        session.end(keep=False)
+
+
+def test_a_veyra_without_options_still_works(session, store, veyra):
+    del veyra.gets["/control/options"]
+    session.begin()
+    session.change("fg.multiplier", 3)
+    session.end(keep=False)
+    assert store.live == SETTINGS
+
+
+def test_a_session_from_before_options_can_still_end(session, store):
+    session.begin()
+    content = session.unfinished()
+    for key in ("start", "expected"):
+        for option in OPTIONS:
+            content[key].pop(option["name"])
+    content.pop("options")
+    session._save(content)
+    session.end(keep=False)
+    assert store.live == SETTINGS
+
+
+def test_revert_handles_an_option_that_moves_another(session, store, veyra):
+    """As in Veyra: switching one option back can change one that was already put back."""
+    session.begin()
+    session.change("antiAliasEnabled", False)
+    session.change("captureColorRange", 2)
+
+    def move(body):
+        next(o for o in store.options if o["name"] == body["name"]).update(value=body["value"])
+        if body["name"] == "captureColorRange" and not move.done:
+            move.done = True
+            store.options[0]["value"] = False
+        return 202, {"ok": True, "result": "accepted"}
+    move.done = False
+    veyra.posts["/control/option"] = move
+    session.end(keep=False)
+    assert store.options == OPTIONS
