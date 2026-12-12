@@ -88,6 +88,13 @@ color, hdr, audio, display, capture. Ask for one group at a time.
 - Do not change `volume`, `muted` or `audioOutput` unless the user asked about sound.
 - A green picture with bands, or one that is shifted and wraps around, means the capture data lost
   its alignment. Measure nothing; offer `reconnect_capture`.
+- Set capture resolution first, then frame rate, then pixel format, then reconnect. Choosing a
+  resolution or frame rate clears the pixel format, and Veyra cannot connect until one is chosen.
+- `content_rate` 6 turns a 60 fps capture of a 30 fps game into 30 fps. When the capture itself is
+  30 fps, use 0 (off).
+- A reconnect ends a running recording. Never reconnect while `record_clip` is working.
+- One change can move others, for example choosing `srTargetIndex` stops following the display.
+  Read the returned settings instead of assuming only one value changed.
 
 ## Reading a measurement
 

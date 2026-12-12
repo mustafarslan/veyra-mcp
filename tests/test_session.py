@@ -259,3 +259,30 @@ def test_revert_handles_an_option_that_moves_another(session, store, veyra):
     veyra.posts["/control/option"] = move
     session.end(keep=False)
     assert store.options == OPTIONS
+
+
+@pytest.mark.parametrize("following", [True, False])
+def test_revert_restores_the_sr_target_and_whether_it_follows_the_display(session, store, veyra, following):
+    """As in Veyra: choosing a size stops following, and following chooses the size of the display."""
+    store.options = [{"name": "srTargetIndex", "type": "int", "value": 4 if following else 2, "reconnect": False},
+                     {"name": "srTargetFollowDisplay", "type": "bool", "value": following, "reconnect": False}]
+    start = copy.deepcopy(store.options)
+
+    def choose(body):
+        index, follow = store.options
+        if body["name"] == "srTargetIndex":
+            index["value"], follow["value"] = body["value"], False
+        else:
+            follow["value"] = body["value"]
+            if body["value"]:
+                index["value"] = 4
+        return 202, {"ok": True, "result": "accepted"}
+    veyra.posts["/control/option"] = choose
+    session.begin()
+    if following:
+        session.change("srTargetIndex", 1)
+    else:
+        session.change("srTargetFollowDisplay", True)
+    assert store.options != start
+    session.end(keep=False)
+    assert store.options == start
