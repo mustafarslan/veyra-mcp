@@ -36,7 +36,8 @@ class FakeVeyra:
                 if fake.queued:
                     return self._reply(*fake.queued.pop(0))
                 if method == "GET" and self.path in fake.gets:
-                    return self._reply(200, {"ok": True, **fake.gets[self.path]})
+                    reply = fake.gets[self.path]
+                    return self._reply(200, {"ok": True, **(reply() if callable(reply) else reply)})
                 if method == "POST" and self.path in fake.posts:
                     return self._reply(*fake.posts[self.path])
                 return self._reply(404, {"ok": False, "error": "not found"})
